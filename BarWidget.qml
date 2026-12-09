@@ -84,6 +84,7 @@ BarWidget {
   // Clicking another window already hides the popup through the focus change;
   // this layer sits under all windows so a click on the empty desktop does too.
   PanelWindow {
+    id: dismissLayer
     screen: root.hostScreen
     visible: root.popupOnThisScreen
     color: "transparent"
@@ -93,10 +94,19 @@ BarWidget {
     WlrLayershell.namespace: "ajukas-whatsapp-dismiss"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+    // Since Omarchy 4.6 the layer gets a synthetic press as it maps under the
+    // cursor, which hid the popup right after opening it. Only a real click
+    // (press and release) dismisses, and not while the layer is just mapping.
+    property double shownAt: 0
+    onVisibleChanged: if (visible) shownAt = Date.now()
+
     MouseArea {
       anchors.fill: parent
       acceptedButtons: Qt.AllButtons
-      onPressed: Util.execArgv(["bash", root.popupScript, "dismiss"])
+      onClicked: {
+        if (Date.now() - dismissLayer.shownAt < 500) return
+        Util.execArgv(["bash", root.popupScript, "dismiss"])
+      }
     }
   }
 

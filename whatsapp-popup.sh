@@ -22,7 +22,8 @@ dispatch() { hyprctl dispatch "$1" >/dev/null; }
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/whatsapp-popup.lock"
 flock -w 5 9 || exit 1
 
-window=$(hyprctl clients -j | jq -c 'first(.[] | select(.class | test("-web\\.whatsapp\\.com__"))) // empty')
+# With more than one WhatsApp window, use the most recently focused one.
+window=$(hyprctl clients -j | jq -c '[.[] | select(.class | test("-web\\.whatsapp\\.com__"))] | sort_by(.focusHistoryID) | first // empty')
 address=$(jq -r '.address // empty' <<<"$window")
 workspace=$(jq -r '.workspace.name // empty' <<<"$window")
 monitor=$(hyprctl monitors -j | jq -c 'first(.[] | select(.focused))')
@@ -82,7 +83,8 @@ case $1 in
     fi
     ;;
   hide)
-    [[ -n $address && $(hyprctl activewindow -j | jq -r '.address') != "$address" ]] && hide
+    # Any WhatsApp window having focus counts as the popup having it.
+    [[ -n $address ]] && ! hyprctl activewindow -j | jq -e '.class // "" | test("-web\\.whatsapp\\.com__")' >/dev/null && hide
     ;;
   dismiss)
     [[ -n $address ]] && hide
